@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Umoja wa Familia ya MSARIKIE</title>
+<style>
+body { font-family: Arial, sans-serif; background: #f0f2f5; margin:0; padding:0; }
+header { background:#4CAF50; color:white; padding:20px; text-align:center; }
+.container { padding:20px; max-width:1000px; margin:auto; }
+input, button, select, textarea { padding:10px; margin:5px 0; width:100%; box-sizing:border-box; }
+button { cursor:pointer; background:#4CAF50; color:white; border:none; border-radius:4px; }
+table { width:100%; border-collapse:collapse; margin-top:20px; }
+table, th, td { border:1px solid #ccc; }
+th, td { padding:10px; text-align:left; }
+#chatBox { height:200px; overflow-y:scroll; background:white; padding:10px; border:1px solid #ccc; margin-bottom:10px; }
+.section { background:white; padding:15px; margin-bottom:20px; border-radius:5px; }
+h2 { margin-top:0; color:#333; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Umoja wa Familia ya MSARIKIE</h1>
+</header>
+
+<div class="container">
+
+<div class="section" id="loginSection">
+  <h2>Login/Register</h2>
+  <input type="text" id="pinInput" placeholder="Ingiza PIN yako">
+  <button onclick="login()">Login/Register</button>
+</div>
+
+<div class="section" id="mainSection" style="display:none;">
+  <h2>Dashboard</h2>
+  <div>
+    <label>Jina Kamili</label>
+    <input type="text" id="memberName" placeholder="Jina Kamili">
+    <label>Cheo/Wadhifa</label>
+    <input type="text" id="memberRole" placeholder="Mfano: Kiongozi / Mwanafama">
+    <label>Phone</label>
+    <input type="text" id="memberPhone" placeholder="Mfano: 0753232521">
+    <label>Namba ya Ziada (sio lazima)</label>
+    <input type="text" id="memberExtraPhone" placeholder="Mfano: 0772575860">
+    <label>Sex</label>
+    <select id="memberSex">
+      <option value="Male">Male</option>
+      <option value="Female">Female</option>
+    </select>
+    <button onclick="addMember()">Ongeza Mwanachama</button>
+  </div>
+
+  <div class="section">
+    <h2>Wanafamilia / Dashboard</h2>
+    <table id="membersTable">
+      <thead>
+        <tr><th>Jina</th><th>Cheo</th><th>Phone</th><th>Namba ya Ziada</th><th>Sex</th><th>Michango</th><th>Actions</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Chat ya Familia</h2>
+    <div id="chatBox"></div>
+    <input type="text" id="chatInput" placeholder="Andika ujumbe">
+    <button onclick="sendMessage()">Tuma Ujumbe</button>
+  </div>
+
+  <div class="section">
+    <h2>Masharti ya Familia</h2>
+    <textarea id="familyRules" placeholder="Andika masharti hapa..." rows="5"></textarea>
+    <button onclick="saveRules()">Hifadhi Masharti</button>
+  </div>
+
+  <div class="section">
+    <h2>Katiba ya Familia</h2>
+    <textarea id="familyConstitution" placeholder="Andika katiba hapa..." rows="5"></textarea>
+    <button onclick="saveConstitution()">Hifadhi Katiba</button>
+  </div>
+
+  <div class="section">
+    <h2>Badilisha PIN</h2>
+    <input type="text" id="oldPin" placeholder="PIN ya zamani">
+    <input type="text" id="newPin" placeholder="PIN mpya">
+    <button onclick="changePin()">Badilisha PIN</button>
+  </div>
+</div>
+
+<!-- Firebase Scripts (CDN) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js"></script>
+<script>
+// Firebase config
+const firebaseConfig = {
+  apiKey: "AIzaSyAbfqdDq5JKUkuSCfFek64Fo9Q_hm2I1RU",
+  authDomain: "wafamsaro-helper.firebaseapp.com",
+  databaseURL: "https://wafamsaro-helper-default-rtdb.firebaseio.com/",
+  projectId: "wafamsaro-helper",
+  storageBucket: "wafamsaro-helper.firebasestorage.app",
+  messagingSenderId: "391889990192",
+  appId: "1:391889990192:web:12e4b8fa204f876ca573f5"
+};
+
+// Initialize Firebase
+const app = firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// Global variables
+let currentPin = "";
+let userId = "";
+
+// Login/Register
+function login(){
+  const pin = document.getElementById("pinInput").value.trim();
+  if(!pin){ alert("Ingiza PIN"); return; }
+  currentPin = pin;
+  userId = btoa(pin); 
+  db.ref("users/"+userId).set({pin:pin});
+  document.getElementById("loginSection").style.display="none";
+  document.getElementById("mainSection").style.display="block";
+  loadMembers();
+  loadChat();
+  loadRules();
+  loadConstitution();
+}
+
+// Add Member
+function addMember(){
+  const name=document.getElementById("memberName").value;
+  const role=document.getElementById("memberRole").value;
+  const phone=document.getElementById("memberPhone").value;
+  const extra=document.getElementById("memberExtraPhone").value;
+  const sex=document.getElementById("memberSex").value;
+  if(!name||!role||!phone){ alert("Jaza name, cheo, phone"); return; }
+  const newRef = db.ref("members").push();
+  newRef.set({name,role,phone,extra,sex,michango:"0"});
+  loadMembers();
+}
+
+// Load Members
+function loadMembers(){
+  const tbody=document.querySelector("#membersTable tbody");
+  tbody.innerHTML="";
+  db.ref("members").on("value",snapshot=>{
+    tbody.innerHTML="";
+    snapshot.forEach(child=>{
+      const data=child.val();
+      const tr=document.createElement("tr");
+      tr.innerHTML=`<td>${data.name}</td><td>${data.role}</td><td>${data.phone}</td><td>${data.extra||""}</td><td>${data.sex}</td><td>${data.michango}</td>
+        <td><button onclick="editMember('${child.key}')">Edit</button> <button onclick="deleteMember('${child.key}')">Delete</button></td>`;
+      tbody.appendChild(tr);
+    });
+  });
+}
+
+// Edit/Delete member
+function editMember(key){
+  const name=prompt("Jina jipya?");
+  const role=prompt("Cheo jipya?");
+  const phone=prompt("Phone?");
+  const extra=prompt("Namba ya ziada?");
+  const sex=prompt("Sex?");
+  db.ref("members/"+key).set({name,role,phone,extra,sex,michango:"0"});
+  loadMembers();
+}
+function deleteMember(key){ if(confirm("Unataka kufuta?")){ db.ref("members/"+key).remove(); }}
+
+// Chat
+function loadChat(){
+  const chatBox=document.getElementById("chatBox");
+  db.ref("chat").on("value",snapshot=>{
+    chatBox.innerHTML="";
+    snapshot.forEach(child=>{
+      const msg=child.val();
+      chatBox.innerHTML+=`<p><b>${msg.user}:</b> ${msg.text}</p>`;
+      chatBox.scrollTop = chatBox.scrollHeight;
+    });
+  });
+}
+function sendMessage(){
+  const text=document.getElementById("chatInput").value;
+  if(!text) return;
+  const newRef=db.ref("chat").push();
+  newRef.set({user:userId,text});
+  document.getElementById("chatInput").value="";
+}
+
+// Masharti
+function saveRules(){
+  const text=document.getElementById("familyRules").value;
+  db.ref("rules").set({text});
+}
+function loadRules(){
+  db.ref("rules").on("value",snapshot=>{
+    if(snapshot.exists()){ document.getElementById("familyRules").value=snapshot.val().text; }
+  });
+}
+
+// Katiba
+function saveConstitution(){
+  const text=document.getElementById("familyConstitution").value;
+  db.ref("constitution").set({text});
+}
+function loadConstitution(){
+  db.ref("constitution").on("value",snapshot=>{
+    if(snapshot.exists()){ document.getElementById("familyConstitution").value=snapshot.val().text; }
+  });
+}
+
+// Change PIN
+function changePin(){
+  const oldPin=document.getElementById("oldPin").value;
+  const newPin=document.getElementById("newPin").value;
+  if(oldPin!==currentPin){ alert("PIN ya zamani si sahihi"); return; }
+  currentPin=newPin;
+  userId=btoa(newPin);
+  db.ref("users/"+userId).set({pin:newPin});
+  alert("PIN imebadilishwa");
+}
+</script>
+</body>
+</html>
